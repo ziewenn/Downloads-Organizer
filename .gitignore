@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build & Release outputs
+dist/
+build/
+out/
+release/
+
+# Environment & Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.env
+.env.local
+
+# Operating System files
+.DS_Store
+Thumbs.db
+downloads_organizer_history.json

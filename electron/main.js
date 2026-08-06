@@ -1,27 +1,17 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { spawn } from 'child_process';
+import fs from 'fs';
+import { startServer } from '../server/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 let mainWindow = null;
-let serverProcess = null;
+let serverInstance = null;
+let serverPort = 5000;
 
-function startBackendServer() {
-  const serverPath = path.join(__dirname, '..', 'server', 'index.js');
-  serverProcess = spawn('node', [serverPath], {
-    stdio: 'inherit',
-    env: process.env
-  });
-
-  serverProcess.on('error', (err) => {
-    console.error('Failed to start backend server process:', err);
-  });
-}
-
-function createWindow() {
+async function createWindow() {
   const iconPath = path.join(__dirname, '..', 'public', 'icon.png');
 
   mainWindow = new BrowserWindow({
@@ -32,6 +22,7 @@ function createWindow() {
     title: 'Downloads Organizer Pro',
     icon: iconPath,
     autoHideMenuBar: true,
+    show: false, // Don't show until ready to prevent white flicker
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true
@@ -43,20 +34,40 @@ function createWindow() {
     app.setAppUserModelId('com.downloadsorganizer.app');
   }
 
-  // Load backend static app directly
-  mainWindow.loadURL('http://127.0.0.1:5000');
+  const appUrl = `http://127.0.0.1:${serverPort}`;
+
+  try {
+    await mainWindow.loadURL(appUrl);
+  } catch (err) {
+    console.error('Failed to load URL, falling back to dist/index.html:', err);
+    const distIndex = path.join(__dirname, '..', 'dist', 'index.html');
+    if (fs.existsSync(distIndex)) {
+      await mainWindow.loadFile(distIndex);
+    }
+  }
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+  });
 
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
 }
 
-app.whenReady().then(() => {
-  startBackendServer();
+app.whenReady().then(async () => {
+  try {
+    // Start Express server natively inside Electron main process
+    serverInstance = await startServer(5000);
+    const address = serverInstance.address();
+    if (address && typeof address === 'object') {
+      serverPort = address.port;
+    }
+  } catch (err) {
+    console.error('Error starting internal Express server:', err);
+  }
 
-  setTimeout(() => {
-    createWindow();
-  }, 1000);
+  createWindow();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
@@ -66,8 +77,10 @@ app.whenReady().then(() => {
 });
 
 app.on('window-all-closed', () => {
-  if (serverProcess) {
-    serverProcess.kill();
+  if (serverInstance) {
+    try {
+      serverInstance.close();
+    } catch (e) {}
   }
   if (process.platform !== 'darwin') {
     app.quit();

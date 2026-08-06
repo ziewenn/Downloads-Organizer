@@ -252,12 +252,29 @@ if (fs.existsSync(distPath)) {
   });
 }
 
-// Global Express JSON Error Handler (Prevents HTML Error Pages for API calls)
+// Global Express JSON Error Handler
 app.use((err, req, res, next) => {
   res.status(500).json({ success: false, error: err.message || 'Internal Server Error' });
 });
 
-// Start Express Server
-server.listen(PORT, '0.0.0.0', () => {
-  console.log(`[Server] Downloads Organizer backend running on http://localhost:${PORT}`);
-});
+// Exportable function to start server natively inside Electron or standalone
+export function startServer(port = PORT) {
+  return new Promise((resolve, reject) => {
+    server.listen(port, '127.0.0.1', () => {
+      console.log(`[Server] Downloads Organizer backend running on http://127.0.0.1:${port}`);
+      resolve(server);
+    }).on('error', (err) => {
+      if (err.code === 'EADDRINUSE') {
+        console.log(`Port ${port} in use, trying port ${port + 1}...`);
+        startServer(port + 1).then(resolve).catch(reject);
+      } else {
+        reject(err);
+      }
+    });
+  });
+}
+
+// Auto-run if executed directly via CLI
+if (process.argv[1] && process.argv[1].endsWith('index.js')) {
+  startServer();
+}

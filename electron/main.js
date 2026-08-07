@@ -1,10 +1,7 @@
-import { app, BrowserWindow, ipcMain } from 'electron';
+import { app, BrowserWindow } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
-import pkg from 'electron-updater';
-const { autoUpdater } = pkg;
-
 import { startServer } from '../server/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -13,46 +10,61 @@ const __dirname = path.dirname(__filename);
 let mainWindow = null;
 let serverInstance = null;
 let serverPort = 5000;
+let autoUpdater = null;
 
-// Auto Updater Setup
-autoUpdater.autoDownload = true;
-autoUpdater.autoInstallOnAppQuit = true;
+// Safe Auto Updater Initialization
+async function setupAutoUpdater() {
+  try {
+    const pkg = await import('electron-updater');
+    autoUpdater = pkg.autoUpdater || pkg.default?.autoUpdater;
 
-function setupAutoUpdater() {
-  autoUpdater.on('checking-for-update', () => {
-    console.log('[AutoUpdater] Checking for updates...');
-  });
+    if (!autoUpdater) return;
 
-  autoUpdater.on('update-available', (info) => {
-    console.log('[AutoUpdater] Update available:', info.version);
-    if (mainWindow) {
-      mainWindow.webContents.send('update-available', info);
-    }
-  });
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
 
-  autoUpdater.on('update-not-available', (info) => {
-    console.log('[AutoUpdater] App up-to-date.');
-    if (mainWindow) {
-      mainWindow.webContents.send('update-not-available', info);
-    }
-  });
+    autoUpdater.on('checking-for-update', () => {
+      console.log('[AutoUpdater] Checking for updates...');
+    });
 
-  autoUpdater.on('download-progress', (progressObj) => {
-    if (mainWindow) {
-      mainWindow.webContents.send('download-progress', progressObj);
-    }
-  });
+    autoUpdater.on('update-available', (info) => {
+      console.log('[AutoUpdater] Update available:', info?.version);
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('update-available', info);
+      }
+    });
 
-  autoUpdater.on('update-downloaded', (info) => {
-    console.log('[AutoUpdater] Update downloaded; ready to install.');
-    if (mainWindow) {
-      mainWindow.webContents.send('update-downloaded', info);
-    }
-  });
+    autoUpdater.on('update-not-available', (info) => {
+      console.log('[AutoUpdater] App is up to date.');
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('update-not-available', info);
+      }
+    });
 
-  autoUpdater.on('error', (err) => {
-    console.error('[AutoUpdater] Error:', err);
-  });
+    autoUpdater.on('download-progress', (progressObj) => {
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('download-progress', progressObj);
+      }
+    });
+
+    autoUpdater.on('update-downloaded', (info) => {
+      console.log('[AutoUpdater] Update downloaded.');
+      if (mainWindow && mainWindow.webContents) {
+        mainWindow.webContents.send('update-downloaded', info);
+      }
+    });
+
+    autoUpdater.on('error', (err) => {
+      console.error('[AutoUpdater] Non-fatal error:', err?.message || err);
+    });
+
+    // Perform background update check
+    autoUpdater.checkForUpdatesAndNotify().catch(e => {
+      console.log('[AutoUpdater] Check skipped:', e.message);
+    });
+  } catch (err) {
+    console.warn('[AutoUpdater] Auto-updater module resolution skipped:', err.message);
+  }
 }
 
 async function createWindow() {
@@ -91,12 +103,6 @@ async function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
-    // Check for updates on startup
-    try {
-      autoUpdater.checkForUpdatesAndNotify();
-    } catch (e) {
-      console.log('Update check skipped:', e.message);
-    }
   });
 
   mainWindow.on('closed', () => {
@@ -105,8 +111,6 @@ async function createWindow() {
 }
 
 app.whenReady().then(async () => {
-  setupAutoUpdater();
-
   try {
     serverInstance = await startServer(5000);
     const address = serverInstance.address();
@@ -117,7 +121,10 @@ app.whenReady().then(async () => {
     console.error('Error starting internal Express server:', err);
   }
 
-  createWindow();
+  await createWindow();
+
+  // Setup auto-updater asynchronously without blocking app launch
+  setupAutoUpdater();
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {

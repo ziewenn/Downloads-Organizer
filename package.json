@@ -1,6 +1,6 @@
 {
   "name": "downloads-organizer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Native Windows Desktop Downloads Organizer App with Installed Executable Cleaner and Auto-Updates",
   "main": "electron/main.js",
   "type": "module",
@@ -16,6 +16,7 @@
   "dependencies": {
     "chokidar": "^3.6.0",
     "cors": "^2.8.5",
+    "electron-updater": "^6.3.9",
     "express": "^4.19.2",
     "lucide-react": "^0.380.0",
     "react": "^18.3.1",
@@ -29,7 +30,6 @@
     "concurrently": "^8.2.2",
     "electron": "^31.7.7",
     "electron-builder": "^24.13.3",
-    "electron-updater": "^6.3.9",
     "vite": "^5.2.11"
   },
   "build": {

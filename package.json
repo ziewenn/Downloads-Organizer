@@ -1,7 +1,7 @@
 {
   "name": "downloads-organizer",
   "version": "1.0.0",
-  "description": "Native Windows Desktop Downloads Organizer App with Installed Executable Cleaner",
+  "description": "Native Windows Desktop Downloads Organizer App with Installed Executable Cleaner and Auto-Updates",
   "main": "electron/main.js",
   "type": "module",
   "scripts": {
@@ -29,11 +29,17 @@
     "concurrently": "^8.2.2",
     "electron": "^31.7.7",
     "electron-builder": "^24.13.3",
+    "electron-updater": "^6.3.9",
     "vite": "^5.2.11"
   },
   "build": {
     "appId": "com.downloadsorganizer.app",
     "productName": "Downloads Organizer Pro",
+    "publish": {
+      "provider": "github",
+      "owner": "ziewenn",
+      "repo": "Downloads-Organizer"
+    },
     "directories": {
       "output": "release"
     },

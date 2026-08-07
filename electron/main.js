@@ -1,7 +1,10 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import pkg from 'electron-updater';
+const { autoUpdater } = pkg;
+
 import { startServer } from '../server/index.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -10,6 +13,47 @@ const __dirname = path.dirname(__filename);
 let mainWindow = null;
 let serverInstance = null;
 let serverPort = 5000;
+
+// Auto Updater Setup
+autoUpdater.autoDownload = true;
+autoUpdater.autoInstallOnAppQuit = true;
+
+function setupAutoUpdater() {
+  autoUpdater.on('checking-for-update', () => {
+    console.log('[AutoUpdater] Checking for updates...');
+  });
+
+  autoUpdater.on('update-available', (info) => {
+    console.log('[AutoUpdater] Update available:', info.version);
+    if (mainWindow) {
+      mainWindow.webContents.send('update-available', info);
+    }
+  });
+
+  autoUpdater.on('update-not-available', (info) => {
+    console.log('[AutoUpdater] App up-to-date.');
+    if (mainWindow) {
+      mainWindow.webContents.send('update-not-available', info);
+    }
+  });
+
+  autoUpdater.on('download-progress', (progressObj) => {
+    if (mainWindow) {
+      mainWindow.webContents.send('download-progress', progressObj);
+    }
+  });
+
+  autoUpdater.on('update-downloaded', (info) => {
+    console.log('[AutoUpdater] Update downloaded; ready to install.');
+    if (mainWindow) {
+      mainWindow.webContents.send('update-downloaded', info);
+    }
+  });
+
+  autoUpdater.on('error', (err) => {
+    console.error('[AutoUpdater] Error:', err);
+  });
+}
 
 async function createWindow() {
   const iconPath = path.join(__dirname, '..', 'public', 'icon.png');
@@ -22,14 +66,13 @@ async function createWindow() {
     title: 'Downloads Organizer Pro',
     icon: iconPath,
     autoHideMenuBar: true,
-    show: false, // Don't show until ready to prevent white flicker
+    show: false,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true
     }
   });
 
-  // Windows Taskbar Model ID for custom Taskbar icon & pinning
   if (process.platform === 'win32') {
     app.setAppUserModelId('com.downloadsorganizer.app');
   }
@@ -48,6 +91,12 @@ async function createWindow() {
 
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
+    // Check for updates on startup
+    try {
+      autoUpdater.checkForUpdatesAndNotify();
+    } catch (e) {
+      console.log('Update check skipped:', e.message);
+    }
   });
 
   mainWindow.on('closed', () => {
@@ -56,8 +105,9 @@ async function createWindow() {
 }
 
 app.whenReady().then(async () => {
+  setupAutoUpdater();
+
   try {
-    // Start Express server natively inside Electron main process
     serverInstance = await startServer(5000);
     const address = serverInstance.address();
     if (address && typeof address === 'object') {

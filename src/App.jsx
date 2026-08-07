@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { Layers, ShieldCheck, Copy, RotateCcw, Settings } from 'lucide-react';
+import { Layers, ShieldCheck, Copy, RotateCcw, Settings, HardDrive } from 'lucide-react';
 
 import OverviewHeader from './components/OverviewHeader';
 import OrganizeTab from './components/OrganizeTab';
 import InstalledAppsTab from './components/InstalledAppsTab';
 import DuplicatesTab from './components/DuplicatesTab';
+import StorageTab from './components/StorageTab';
 import HistoryTab from './components/HistoryTab';
 import SettingsTab from './components/SettingsTab';
 
@@ -116,6 +117,13 @@ export default function App() {
         </button>
 
         <button
+          className={`tab-btn ${activeTab === 'storage' ? 'active' : ''}`}
+          onClick={() => setActiveTab('storage')}
+        >
+          <HardDrive size={18} /> Storage Analytics
+        </button>
+
+        <button
           className={`tab-btn ${activeTab === 'duplicates' ? 'active' : ''}`}
           onClick={() => setActiveTab('duplicates')}
         >
@@ -149,6 +157,14 @@ export default function App() {
 
         {activeTab === 'installed' && (
           <InstalledAppsTab
+            currentDir={currentDir}
+            onRefreshOverview={() => scanDirectory()}
+          />
+        )}
+
+        {activeTab === 'storage' && (
+          <StorageTab
+            files={files}
             currentDir={currentDir}
             onRefreshOverview={() => scanDirectory()}
           />
